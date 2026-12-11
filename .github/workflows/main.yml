@@ -1,0 +1,19 @@
+name: build-exe
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: >
+          uv run --with pyinstaller pyinstaller --onefile --name midi-keypress-ui
+          --paths src --collect-submodules pynput
+          --add-data "src/midi_keypress/layouts;midi_keypress/layouts"
+          --add-data "src/midi_keypress/web;midi_keypress/web"
+          launcher.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: midi-keypress-ui
+          path: dist/midi-keypress-ui.exe
