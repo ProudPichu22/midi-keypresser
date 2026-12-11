@@ -1,0 +1,116 @@
+name = "Virtual piano, 88 keys (A0-C8)"
+description = """
+Full 88-key layout. C2-C7 is the classic mapping (black keys = Shift + key). The notes below C2
+(A0-B1) and above C7 (C#7-C8) are the underlined keys on the on-screen keyboard, read as Ctrl + key.
+If the underline means a different modifier in your app, find-and-replace "ctrl+" in this file.
+"""
+
+# Each entry is  "<note>" = "<modifiers+>key".  Notes use MIDI numbering (C4 = middle C = 60);
+# a plain number such as 60 also works. Modifiers: shift, ctrl, alt.
+[notes]
+
+# octave 0
+"A0" = "ctrl+1"
+"A#0" = "ctrl+2"
+"B0" = "ctrl+3"
+
+# octave 1
+"C1" = "ctrl+4"
+"C#1" = "ctrl+5"
+"D1" = "ctrl+6"
+"D#1" = "ctrl+7"
+"E1" = "ctrl+8"
+"F1" = "ctrl+9"
+"F#1" = "ctrl+0"
+"G1" = "ctrl+q"
+"G#1" = "ctrl+w"
+"A1" = "ctrl+e"
+"A#1" = "ctrl+r"
+"B1" = "ctrl+t"
+
+# octave 2
+"C2" = "1"
+"C#2" = "shift+1"  # shown as !
+"D2" = "2"
+"D#2" = "shift+2"  # shown as @
+"E2" = "3"
+"F2" = "4"
+"F#2" = "shift+4"  # shown as $
+"G2" = "5"
+"G#2" = "shift+5"  # shown as %
+"A2" = "6"
+"A#2" = "shift+6"  # shown as ^
+"B2" = "7"
+
+# octave 3
+"C3" = "8"
+"C#3" = "shift+8"  # shown as *
+"D3" = "9"
+"D#3" = "shift+9"  # shown as (
+"E3" = "0"
+"F3" = "q"
+"F#3" = "shift+q"  # shown as Q
+"G3" = "w"
+"G#3" = "shift+w"  # shown as W
+"A3" = "e"
+"A#3" = "shift+e"  # shown as E
+"B3" = "r"
+
+# octave 4
+"C4" = "t"
+"C#4" = "shift+t"  # shown as T
+"D4" = "y"
+"D#4" = "shift+y"  # shown as Y
+"E4" = "u"
+"F4" = "i"
+"F#4" = "shift+i"  # shown as I
+"G4" = "o"
+"G#4" = "shift+o"  # shown as O
+"A4" = "p"
+"A#4" = "shift+p"  # shown as P
+"B4" = "a"
+
+# octave 5
+"C5" = "s"
+"C#5" = "shift+s"  # shown as S
+"D5" = "d"
+"D#5" = "shift+d"  # shown as D
+"E5" = "f"
+"F5" = "g"
+"F#5" = "shift+g"  # shown as G
+"G5" = "h"
+"G#5" = "shift+h"  # shown as H
+"A5" = "j"
+"A#5" = "shift+j"  # shown as J
+"B5" = "k"
+
+# octave 6
+"C6" = "l"
+"C#6" = "shift+l"  # shown as L
+"D6" = "z"
+"D#6" = "shift+z"  # shown as Z
+"E6" = "x"
+"F6" = "c"
+"F#6" = "shift+c"  # shown as C
+"G6" = "v"
+"G#6" = "shift+v"  # shown as V
+"A6" = "b"
+"A#6" = "shift+b"  # shown as B
+"B6" = "n"
+
+# octave 7
+"C7" = "m"
+"C#7" = "ctrl+y"
+"D7" = "ctrl+u"
+"D#7" = "ctrl+i"
+"E7" = "ctrl+o"
+"F7" = "ctrl+p"
+"F#7" = "ctrl+a"
+"G7" = "ctrl+s"
+"G#7" = "ctrl+d"
+"A7" = "ctrl+f"
+"A#7" = "ctrl+g"
+"B7" = "ctrl+h"
+
+# octave 8
+"C8" = "ctrl+j"

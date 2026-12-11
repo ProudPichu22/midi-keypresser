@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDI Keypress</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7; --card: #ffffff; --text: #1a1d21; --muted: #667085; --line: #e3e6eb;
+    --accent: #0d9488; --accent-hover: #0b7d73; --accent-ink: #ffffff; --accent-soft: #d9f3ef;
+    --danger: #c92a1d; --amber: #b45309; --amber-soft: #fdf0d5; --blue: #2563eb; --blue-soft: #e0e9ff;
+    --green-soft: #d8f5e2; --green: #15803d;
+    --key-white: #fbfbfc; --key-white-edge: #c9ced6; --key-black: #1b1e24; --key-on: #14b8a6; --key-on-black: #2dd4bf;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --card: #171b21; --text: #e7eaee; --muted: #9aa3b2; --line: #2a313b;
+      --accent: #2dd4bf; --accent-hover: #5eead4; --accent-ink: #03211d; --accent-soft: #123a36;
+      --danger: #ff6b5e; --amber: #fbbf24; --amber-soft: #3a2d10; --blue: #7aa2ff; --blue-soft: #1c2a4d;
+      --green-soft: #12301f; --green: #4ade80;
+      --key-white: #e9ecf1; --key-white-edge: #6b7482; --key-black: #0a0c10; --key-on: #14b8a6; --key-on-black: #2dd4bf;
+      --shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  h1, h2, h3 { margin: 0; font-weight: 650; }
+  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  kbd { font: 600 12px ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; padding: 2px 7px; border-radius: 6px;
+        background: var(--bg); border: 1px solid var(--line); border-bottom-width: 2px; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+               padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { width: 26px; height: 26px; color: var(--accent); }
+  .brand h1 { font-size: 18px; }
+  .top-right { display: flex; align-items: center; gap: 10px; }
+
+  .pill { padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--line); color: var(--muted); }
+  .pill.countdown, .pill.armed { background: var(--amber-soft); color: var(--amber); }
+  .pill.playing { background: var(--green-soft); color: var(--green); }
+  .pill.paused { background: var(--blue-soft); color: var(--blue); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 16px;
+         grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+  .col { display: grid; gap: 16px; min-width: 0; }
+  .span2 { grid-column: 1 / -1; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 14px; } header.top { padding: 12px 14px; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); min-width: 0; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  fieldset:disabled { opacity: .55; }
+
+  .banner { margin: 14px auto 0; max-width: 1132px; padding: 10px 14px; border-radius: 10px; background: var(--amber-soft); color: var(--amber); font-size: 14px; }
+  .banner.error { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
+
+  .btn { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 600;
+         padding: 9px 16px; border-radius: 10px; cursor: pointer; transition: background .12s, border-color .12s, transform .05s; }
+  .btn:hover:not(:disabled) { border-color: var(--muted); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.danger { color: var(--danger); }
+  .btn.ghost { background: transparent; }
+  .btn.small { padding: 5px 11px; font-size: 13px; border-radius: 8px; }
+  .btn.big { padding: 12px 26px; font-size: 16px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 22px; text-align: center; cursor: pointer; transition: border-color .12s, background .12s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop.loaded { text-align: left; display: flex; align-items: center; gap: 16px; padding: 14px 18px; }
+  .drop .file-icon { font-size: 26px; }
+  .drop .name { font-weight: 650; word-break: break-all; }
+  .drop .stats { display: flex; gap: 16px; flex-wrap: wrap; }
+
+  .row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; padding-top: 0; }
+  .row > label:first-child, .row > .lbl { color: var(--muted); font-size: 14px; }
+  .inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+
+  input[type=number], select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  input[type=number] { width: 84px; }
+  select { max-width: 100%; }
+  input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .check { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; }
+  .check input { margin-top: 3px; flex: none; }
+  details > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
+
+  .tracks { display: grid; gap: 2px; max-height: 260px; overflow: auto; margin: 0 -6px; padding: 0 6px; }
+  .track { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+  .track:hover { background: var(--bg); }
+  .track.disabled { opacity: .5; cursor: default; }
+  .track .tname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+  .links { display: flex; gap: 14px; font-size: 13px; }
+  .links button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .head h2 { margin: 0; }
+
+  .readout { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; }
+  .readout.warn { background: var(--amber-soft); color: var(--amber); }
+  .readout.err { color: var(--danger); }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+  .progress { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 18px 0 6px; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .15s linear; }
+  .times { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+  .live { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .stat { padding: 10px 12px; background: var(--bg); border-radius: 10px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stepper { display: inline-flex; align-items: center; gap: 8px; }
+  .stepper .v { min-width: 34px; text-align: center; }
+  .stepper button { width: 28px; height: 28px; padding: 0; line-height: 1; font-size: 16px; }
+  .status-msg { margin-top: 12px; min-height: 20px; font-size: 14px; color: var(--muted); }
+
+  .hk { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+  .hk:first-of-type { border-top: 0; }
+  .keycap { min-width: 74px; font: 600 14px ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; padding: 6px 12px; border-radius: 8px;
+            border: 1px solid var(--line); border-bottom-width: 3px; background: var(--bg); color: var(--text); cursor: pointer; }
+  .keycap:hover:not(:disabled) { border-color: var(--accent); }
+  .keycap.capturing { border-color: var(--accent); background: var(--accent-soft); font-family: inherit; font-weight: 600; font-size: 13px; }
+  .keycap:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* piano */
+  .piano-wrap { overflow-x: auto; padding-bottom: 4px; }
+  .piano { position: relative; display: flex; height: 168px; min-width: 760px; background: var(--key-black); padding: 6px 6px 0; border-radius: 10px; }
+  .key { position: relative; }
+  .key.white { flex: 1 1 0; background: var(--key-white); border: 1px solid var(--key-white-edge); border-top: 0; border-radius: 0 0 5px 5px; margin: 0 .5px;
+               display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; transition: background .06s; }
+  .key.black { position: absolute; top: 6px; height: 62%; background: var(--key-black); border: 1px solid #000; border-top: 0; border-radius: 0 0 4px 4px; z-index: 2;
+               display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; box-shadow: 0 2px 3px rgba(0,0,0,.5); transition: background .06s; }
+  .key .lab { font: 600 clamp(8px, .75vw, 11px) ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; pointer-events: none; white-space: nowrap; }
+  .key.white .lab { color: #5d6573; }
+  .key.black .lab { color: #c9cfd9; }
+  .key .lab u { text-underline-offset: 2px; }
+  .key.missing { opacity: .25; }
+  .key.white.on { background: var(--key-on); }
+  .key.white.on .lab { color: #04211d; }
+  .key.black.on { background: var(--key-on-black); }
+  .key.black.on .lab { color: #04211d; }
+  .piano-note { margin-top: 10px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+
+  pre.log { margin: 10px 0 0; max-height: 220px; overflow: auto; padding: 10px 12px; background: var(--bg); border-radius: 10px;
+            font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; white-space: pre-wrap; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; max-width: min(560px, 92vw);
+           background: #1f2430; color: #fff; padding: 11px 18px; border-radius: 10px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: all .2s; z-index: 20; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { background: #b42318; }
+  .stopped-screen { max-width: 520px; margin: 18vh auto; text-align: center; padding: 0 20px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="M7.5 4.5v9M12 4.5v9M16.5 4.5v9M5.5 13.5h4M14.5 13.5h4" opacity=".0"/>
+      <path d="M7.5 4.5v8.5M12 4.5v8.5M16.5 4.5v8.5M7.5 19.5v-3.5M12 19.5v-3.5M16.5 19.5v-3.5"/>
+    </svg>
+    <h1>MIDI Keypress</h1>
+  </div>
+  <div class="top-right">
+    <span id="pill" class="pill idle">Idle</span>
+    <button id="quit" class="btn ghost small" title="Stop the program">Quit</button>
+  </div>
+</header>
+<div id="banner" class="banner" hidden></div>
+
+<main id="app">
+  <section class="card span2">
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose a MIDI file">
+      <div id="drop-empty"><strong>Drop a MIDI file here</strong> or click to browse<div class="muted small">.mid and .midi files</div></div>
+      <div id="drop-loaded" hidden>
+        <div class="name" id="file-name"></div>
+        <div class="stats muted small" id="file-stats"></div>
+      </div>
+    </div>
+    <input type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+  </section>
+
+  <div class="col">
+    <fieldset id="setup" class="col">
+      <section class="card" id="tracks-card" hidden>
+        <div class="head"><h2>Tracks</h2>
+          <div class="links"><button type="button" id="tracks-all">All</button><button type="button" id="tracks-none">None</button></div></div>
+        <div id="tracks" class="tracks"></div>
+        <label class="check small" id="drums-row" style="margin-top:10px" hidden>
+          <input type="checkbox" id="drums"><span>Include drum notes (MIDI channel 10)</span>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Settings</h2>
+        <div class="row">
+          <label for="layout">Key layout</label>
+          <div>
+            <div class="inline">
+              <select id="layout"></select>
+              <button type="button" class="btn small" id="layout-load">Load .toml…</button>
+              <input type="file" id="layout-file" accept=".toml,text/plain" hidden>
+            </div>
+            <div class="muted small" id="layout-info" style="margin-top:6px"></div>
+          </div>
+        </div>
+        <div class="row">
+          <label for="speed">Speed</label>
+          <div class="inline"><input type="number" id="speed" min="0.1" max="4" step="0.05" value="1"> <span class="muted small">× normal tempo</span></div>
+        </div>
+        <div class="row">
+          <span class="lbl">Start</span>
+          <div>
+            <label class="check" style="align-items:center"><input type="radio" name="mode" value="countdown" checked>
+              <span class="inline">Countdown of <input type="number" id="delay" min="0" max="60" step="1" value="3" style="width:64px"> seconds</span></label>
+            <label class="check" style="margin-top:8px"><input type="radio" name="mode" value="hotkey">
+              <span>Wait until I press the start hotkey</span></label>
+          </div>
+        </div>
+        <div class="row">
+          <span class="lbl">Octaves</span>
+          <div>
+            <label class="check"><input type="checkbox" id="auto" checked>
+              <span>Switch the game’s octave automatically<br><span class="muted small">Presses its <kbd>[</kbd> and <kbd>]</kbd> keys when notes don’t fit the visible keys.</span></span></label>
+            <div class="inline small" id="auto-opts" style="margin:8px 0 0 25px">
+              <span class="muted">Game is at octave</span> <input type="number" id="gameOct" min="-5" max="5" step="1" value="0" style="width:64px">
+              <span class="muted">may use</span> <input type="number" id="gameLow" min="-5" max="5" step="1" value="-2" style="width:64px">
+              <span class="muted">to</span> <input type="number" id="gameHigh" min="-5" max="5" step="1" value="2" style="width:64px">
+            </div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="fold">
+              <span>Fold notes that still don’t fit into range<br><span class="muted small">Otherwise they are skipped.</span></span></label>
+          </div>
+        </div>
+        <details>
+          <summary>Advanced</summary>
+          <div class="row">
+            <label for="hold">Minimum hold</label>
+            <div class="inline"><input type="number" id="hold" min="0" max="1" step="0.005" value="0.03"> <span class="muted small">seconds a key stays down</span></div>
+          </div>
+          <div class="row">
+            <label for="gap">Release gap</label>
+            <div class="inline"><input type="number" id="gap" min="0" max="1" step="0.005" value="0.015"> <span class="muted small">seconds before the same note repeats</span></div>
+          </div>
+          <div class="row">
+            <label for="backend">Key sender</label>
+            <div><select id="backend"></select><div class="muted small" style="margin-top:6px">“dry-run” only logs the keys instead of pressing them.</div></div>
+          </div>
+        </details>
+        <div class="readout" id="readout" hidden></div>
+      </section>
+    </fieldset>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>Playback</h2>
+      <div class="controls">
+        <button class="btn primary big" id="play" disabled>▶ Play</button>
+        <button class="btn big" id="pause" disabled>Pause</button>
+        <button class="btn big danger" id="stop" disabled>Stop</button>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="times"><span id="t-pos">0:00</span><span id="t-dur">0:00</span></div>
+      <div class="live">
+        <div class="stat"><div class="k">Transpose (octaves)</div>
+          <div class="v stepper"><button class="btn small" id="oct-down" aria-label="Transpose down">−</button><span id="oct-val" class="v">0</span><button class="btn small" id="oct-up" aria-label="Transpose up">+</button></div></div>
+        <div class="stat"><div class="k">Game octave</div><div class="v" id="game-oct">–</div></div>
+        <div class="stat"><div class="k">Skipped notes</div><div class="v" id="skipped">0</div></div>
+      </div>
+      <div class="status-msg" id="msg"></div>
+    </section>
+
+    <section class="card">
+      <div class="head"><h2>Hotkeys</h2><button class="btn ghost small" id="hk-reset">Reset</button></div>
+      <fieldset id="hk-set"><div id="hotkeys"></div></fieldset>
+      <p class="muted small" style="margin:12px 0 0">They work while another window has focus. Click a key to change it, then press the new one.
+        Letters, digits, <kbd>[</kbd> and <kbd>]</kbd> are taken by playing.</p>
+      <p class="muted small" id="hints" style="margin:8px 0 0"></p>
+    </section>
+  </div>
+
+  <section class="card span2">
+    <div class="head"><h2>Keyboard</h2><span class="muted small" id="piano-title"></span></div>
+    <div class="piano-wrap"><div class="piano" id="piano"></div></div>
+    <div class="piano-note"><span>Keys show what is typed for each note, as in the game. Lit keys are being held now.</span>
+      <span>Underlined = held with <kbd>Ctrl</kbd></span></div>
+  </section>
+
+  <section class="card span2">
+    <details id="log-card"><summary>Activity log</summary><pre class="log" id="log"></pre></details>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const noteName = n => NOTE_NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+const isBlack = n => [1, 3, 6, 8, 10].includes(((n % 12) + 12) % 12);
+const fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const SHIFT_SYMBOLS = {"1":"!","2":"@","3":"#","4":"$","5":"%","6":"^","7":"&","8":"*","9":"(","0":")"};
+const PRETTY_KEYS = {" ":"Space", space:"Space", page_up:"Page Up", page_down:"Page Down", scroll_lock:"Scroll Lock", up:"↑", down:"↓", left:"←", right:"→",
+                     home:"Home", end:"End", insert:"Insert", delete:"Delete", pause:"Pause", tab:"Tab", enter:"Enter", backspace:"Backspace"};
+const prettyKey = k => PRETTY_KEYS[k] || (/^f\d+$/.test(k) ? k.toUpperCase() : k);
+
+const S = { cfg: null, layout: null, file: null, checked: new Set(), octave: 0, state: "idle", logLast: 0,
+            on: new Set(), keyEls: new Map(), connected: true, lastActiveState: "idle" };
+
+async function api(path, { method = "GET", json, body, headers = {} } = {}) {
+  const opts = { method, headers: { "X-Token": TOKEN, ...headers } };
+  if (json !== undefined) { opts.body = JSON.stringify(json); opts.headers["Content-Type"] = "application/json"; }
+  else if (body !== undefined) { opts.body = body; }
+  const res = await fetch(path, opts);
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* not JSON */ }
+  if (!res.ok) throw new Error((data && data.error) || ("Request failed (" + res.status + ")"));
+  return data;
+}
+
+let toastTimer;
+function toast(msg, isError = true) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "show" + (isError ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ""; }, isError ? 6000 : 2500);
+}
+
+/* ---------- settings <-> form ---------- */
+const FIELD_IDS = { speed: "speed", hold: "hold", gap: "gap", delay: "delay", game_octave: "gameOct",
+                    game_octave_low: "gameLow", game_octave_high: "gameHigh" };
+
+function collectOptions() {
+  const o = {
+    layout: $("layout").value,
+    tracks: [...S.checked].sort((a, b) => a - b),
+    include_drums: $("drums").checked,
+    octave: S.octave,
+    fold: $("fold").checked,
+    auto_octave: $("auto").checked,
+    start_mode: document.querySelector("input[name=mode]:checked").value,
+    backend: $("backend").value,
+  };
+  for (const [key, id] of Object.entries(FIELD_IDS)) o[key] = $(id).value;   // the server validates the numbers
+  return o;
+}
+
+function applySettings(s) {
+  for (const [key, id] of Object.entries(FIELD_IDS)) if (s[key] !== undefined) $(id).value = s[key];
+  if (s.fold !== undefined) $("fold").checked = !!s.fold;
+  if (s.auto_octave !== undefined) $("auto").checked = !!s.auto_octave;
+  if (s.include_drums !== undefined) $("drums").checked = !!s.include_drums;
+  if (s.octave !== undefined) { S.octave = parseInt(s.octave, 10) || 0; renderOctave(); }
+  if (s.start_mode) { const r = document.querySelector(`input[name=mode][value=${s.start_mode}]`); if (r) r.checked = true; }
+  if (s.backend && [...$("backend").options].some(o => o.value === s.backend)) $("backend").value = s.backend;
+  if (s.layout && [...$("layout").options].some(o => o.value === s.layout)) $("layout").value = s.layout;
+  syncAutoOpts();
+}
+
+let saveTimer, analyzeTimer;
+function settingsChanged() {
+  syncAutoOpts();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { const o = collectOptions(); delete o.tracks; api("/api/settings", { method: "POST", json: o }).catch(() => {}); }, 500);
+  clearTimeout(analyzeTimer);
+  analyzeTimer = setTimeout(analyze, 250);
+}
+
+function syncAutoOpts() {
+  const on = $("auto").checked;
+  for (const id of ["gameLow", "gameHigh"]) $(id).disabled = !on;
+}
+
+async function analyze() {
+  const box = $("readout");
+  if (!S.file) { box.hidden = true; return; }
+  try {
+    const r = await api("/api/analyze", { method: "POST", json: collectOptions() });
+    box.hidden = false;
+    const all = r.reachable === r.total;
+    const fold = $("fold").checked;
+    let text = `${r.reachable.toLocaleString()} of ${r.total.toLocaleString()} notes can be played`;
+    if (!all) text += fold ? ` — the other ${(r.total - r.reachable).toLocaleString()} will be folded into range` : ` — the other ${(r.total - r.reachable).toLocaleString()} will be skipped`;
+    text += ` · ${fmtTime(r.duration)} long`;
+    box.textContent = text;
+    box.className = "readout" + (all || fold ? "" : " warn");
+    if (S.state === "idle") { $("t-dur").textContent = fmtTime(r.duration); $("t-pos").textContent = "0:00"; $("bar").style.width = "0%"; }
+  } catch (e) { box.hidden = false; box.className = "readout err"; box.textContent = e.message; }
+}
+
+/* ---------- file ---------- */
+async function uploadMidi(file) {
+  if (!file) return;
+  try {
+    const info = await api("/api/midi", { method: "POST", body: file,
+      headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": "application/octet-stream" } });
+    showFile(info);
+  } catch (e) { toast(e.message); }
+}
+
+function showFile(info) {
+  S.file = info;
+  S.checked = new Set(info.tracks.filter(t => t.notes > 0).map(t => t.index));
+  $("drop-empty").hidden = true; $("drop-loaded").hidden = false; $("drop").classList.add("loaded");
+  $("file-name").textContent = info.name;
+  $("file-stats").innerHTML = "";
+  for (const text of [`${info.notes.toLocaleString()} notes`, `${info.low} – ${info.high}`, `${fmtTime(info.duration)} long`, `${info.tracks.length} track${info.tracks.length === 1 ? "" : "s"}`]) {
+    const s = document.createElement("span"); s.textContent = text; $("file-stats").append(s);
+  }
+  $("drums-row").hidden = !info.tracks.some(t => t.drums > 0);
+  renderTracks();
+  $("tracks-card").hidden = false;
+  $("play").disabled = S.state !== "idle";
+  settingsChanged();
+}
+
+function renderTracks() {
+  const box = $("tracks"); box.innerHTML = "";
+  const drums = $("drums").checked;
+  for (const t of S.file.tracks) {
+    const drumOnly = t.notes === 0;
+    const row = document.createElement("label");
+    row.className = "track" + (drumOnly && !drums ? " disabled" : "");
+    const cb = document.createElement("input"); cb.type = "checkbox";
+    cb.checked = S.checked.has(t.index); cb.disabled = drumOnly && !drums;
+    cb.addEventListener("change", () => { cb.checked ? S.checked.add(t.index) : S.checked.delete(t.index); settingsChanged(); });
+    const name = document.createElement("span"); name.className = "tname"; name.textContent = t.name;
+    if (t.drums) { const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = drumOnly ? "drums" : `+${t.drums} drum hits`; name.append(tag); }
+    const meta = document.createElement("span"); meta.className = "muted small";
+    meta.textContent = t.notes ? `${t.notes.toLocaleString()} notes · ${t.low}–${t.high}` : `${t.drums.toLocaleString()} hits`;
+    row.append(cb, name, meta); box.append(row);
+  }
+}
+
+/* ---------- layouts and keyboard ---------- */
+function buildLayoutSelect(selected) {
+  const sel = $("layout"); sel.innerHTML = "";
+  for (const l of S.cfg.layouts) { const o = document.createElement("option"); o.value = l.id; o.textContent = l.name; sel.append(o); }
+  sel.value = selected || S.cfg.default_layout;
+  if (sel.value !== (selected || S.cfg.default_layout)) sel.value = S.cfg.default_layout;
+}
+
+function keyLabel(k) {
+  const mods = k.mods;
+  if (!mods.length) return { text: k.key, ul: false };
+  if (mods.length === 1 && mods[0] === "shift") return { text: SHIFT_SYMBOLS[k.key] || k.key.toUpperCase(), ul: false };
+  if (mods.length === 1 && mods[0] === "ctrl") return { text: k.key, ul: true };
+  return { text: mods.map(m => m[0].toUpperCase() + m.slice(1)).join("+") + "+" + k.key, ul: false };
+}
+
+async function loadLayout(id) {
+  try {
+    S.layout = await api("/api/layout?id=" + encodeURIComponent(id));
+  } catch (e) { toast(e.message); return; }
+  const L = S.layout;
+  $("layout-info").textContent = `${L.count} keys · ${noteName(L.lowest)}–${noteName(L.highest)}` + (L.modifiers.length ? ` · uses ${L.modifiers.join(" and ")}` : "");
+  $("piano-title").textContent = L.name;
+  renderPiano();
+}
+
+function renderPiano() {
+  const L = S.layout, el = $("piano");
+  el.innerHTML = ""; S.keyEls = new Map(); S.on = new Set();
+  const byNote = new Map(L.keys.map(k => [k.note, k]));
+  let whites = 0;
+  for (let n = L.lowest; n <= L.highest; n++) if (!isBlack(n)) whites++;
+  const w = 100 / Math.max(1, whites);
+  let seen = 0;
+  const frag = document.createDocumentFragment();
+  for (let n = L.lowest; n <= L.highest; n++) {
+    const k = byNote.get(n), black = isBlack(n);
+    const d = document.createElement("div");
+    d.className = "key " + (black ? "black" : "white") + (k ? "" : " missing");
+    d.title = noteName(n) + (k ? "  —  " + (k.mods.length ? k.mods.join("+") + "+" : "") + k.key : "  (not mapped)");
+    if (black) { d.style.left = `calc(6px + (100% - 12px) * ${((seen - 0.31 * 1) * w / 100).toFixed(5)})`; d.style.width = `calc((100% - 12px) * ${(w * 0.62 / 100).toFixed(5)})`; }
+    else seen++;
+    if (k) {
+      const lab = keyLabel(k), span = document.createElement("span"); span.className = "lab";
+      if (lab.ul) { const u = document.createElement("u"); u.textContent = lab.text; span.append(u); } else span.textContent = lab.text;
+      d.append(span);
+    }
+    S.keyEls.set(n, d); frag.append(d);
+  }
+  el.append(frag);
+}
+
+function setActive(notes) {
+  const next = new Set(notes);
+  for (const n of S.on) if (!next.has(n)) { const e = S.keyEls.get(n); if (e) e.classList.remove("on"); }
+  for (const n of next) if (!S.on.has(n)) { const e = S.keyEls.get(n); if (e) e.classList.add("on"); }
+  S.on = next;
+}
+
+/* ---------- hotkeys ---------- */
+let capturing = null;
+function renderHotkeys() {
+  const box = $("hotkeys"); box.innerHTML = "";
+  for (const { id, label } of S.cfg.hotkey_labels) {
+    const row = document.createElement("div"); row.className = "hk";
+    const l = document.createElement("span"); l.textContent = label;
+    const b = document.createElement("button"); b.className = "keycap"; b.type = "button"; b.textContent = prettyKey(S.cfg.hotkeys[id]);
+    b.addEventListener("click", () => startCapture(id, b));
+    row.append(l, b); box.append(row);
+  }
+}
+function startCapture(id, btn) {
+  cancelCapture(); capturing = { id, btn };
+  btn.classList.add("capturing"); btn.textContent = "Press a key… (Esc cancels)";
+}
+function cancelCapture() { if (capturing) { capturing = null; renderHotkeys(); } }
+
+function keyName(e) {
+  const k = e.key;
+  if (/^F([1-9]|1\d|2[0-4])$/.test(k)) return k.toLowerCase();
+  const map = { " ": "space", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Home: "home", End: "end", Insert: "insert",
+                Delete: "delete", Pause: "pause", Tab: "tab", Enter: "enter", Backspace: "backspace", PageUp: "page_up", PageDown: "page_down", ScrollLock: "scroll_lock" };
+  if (map[k]) return map[k];
+  if (k.length === 1 && "\\-=;',./`".includes(k)) return k;
+  return null;
+}
+
+document.addEventListener("keydown", async e => {
+  if (!capturing) return;
+  e.preventDefault(); e.stopPropagation();
+  if (["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"].includes(e.key)) return;
+  if (e.key === "Escape") { cancelCapture(); return; }
+  const { id } = capturing, name = keyName(e);
+  capturing = null;
+  if (!name) { renderHotkeys(); toast("That key can’t be used. Letters, digits, [ and ] are needed for playing; try Home, End, Insert, a function key or a symbol such as \\ or `."); return; }
+  try { S.cfg.hotkeys = (await api("/api/hotkeys", { method: "POST", json: { [id]: name } })).hotkeys; }
+  catch (err) { toast(err.message); }
+  renderHotkeys();
+}, true);
+
+/* ---------- playback ---------- */
+function renderOctave() { $("oct-val").textContent = (S.octave > 0 ? "+" : "") + S.octave; }
+async function changeOctave(delta) {
+  if (S.state !== "idle") { try { await api("/api/octave", { method: "POST", json: { delta } }); } catch (e) { toast(e.message); } return; }
+  S.octave = Math.max(-5, Math.min(5, S.octave + delta)); renderOctave(); settingsChanged();
+}
+
+async function act(path) { try { await api(path, { method: "POST", json: {} }); await poll(); } catch (e) { toast(e.message); } }
+
+function applyState(s) {
+  S.state = s.state;
+  const st = s.state, active = st !== "idle", p = s.player;
+  const pill = $("pill");
+  pill.className = "pill " + st;
+  pill.textContent = { idle: "Idle", countdown: "Starting in " + Math.ceil(s.countdown) + "…", armed: "Ready – press " + prettyKey(S.cfg.hotkeys.toggle),
+                       playing: "Playing", paused: "Paused" }[st];
+  $("setup").disabled = active; $("hk-set").disabled = active; $("hk-reset").disabled = active;
+  $("play").disabled = active || !S.file;
+  $("stop").disabled = !active;
+  $("pause").disabled = !active;
+  $("pause").textContent = st === "paused" ? "Resume" : (st === "countdown" || st === "armed") ? "Start now" : "Pause";
+
+  if (p) {
+    $("bar").style.width = (p.duration > 0 ? Math.min(100, p.position / p.duration * 100) : 0).toFixed(2) + "%";
+    $("t-pos").textContent = fmtTime(p.position); $("t-dur").textContent = fmtTime(p.duration);
+    $("game-oct").textContent = (p.game_octave > 0 ? "+" : "") + p.game_octave;
+    $("skipped").textContent = p.skipped;
+    if (S.octave !== p.octave) { S.octave = p.octave; renderOctave(); }
+    setActive(p.active);
+  } else {
+    setActive([]);
+    if (S.lastActiveState !== "idle") { $("bar").style.width = "0%"; $("t-pos").textContent = "0:00"; $("game-oct").textContent = "–"; }
+  }
+  S.lastActiveState = st;
+  $("msg").textContent = st === "idle" ? s.message : (st === "armed" ? "Switch to your game, then press the start hotkey." : st === "countdown" ? "Switch to your game now." : "");
+  $("banner").hidden = !(active && !s.hotkeys_active && $("backend").value !== "dry-run");
+  if (!$("banner").hidden) { $("banner").className = "banner"; $("banner").textContent = "Global hotkeys aren’t available (see the activity log). The buttons on this page still work."; }
+
+  const fresh = s.log.filter(l => l.id > S.logLast);   // overlapping polls can return the same lines twice
+  if (fresh.length) {
+    const pre = $("log"), stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
+    pre.textContent += fresh.map(l => l.text).join("\n") + "\n";
+    const lines = pre.textContent.split("\n"); if (lines.length > 400) pre.textContent = lines.slice(-300).join("\n");
+    if (stick) pre.scrollTop = pre.scrollHeight;
+  }
+  S.logLast = Math.max(S.logLast, s.log_last);
+}
+
+let pollSeq = 0, appliedSeq = 0;
+async function poll() {
+  const mine = ++pollSeq;
+  try {
+    const state = await api("/api/state?since=" + S.logLast);
+    if (mine < appliedSeq) return;          // a newer answer has already been shown
+    appliedSeq = mine; applyState(state); S.connected = true;
+    if ($("banner").className.includes("error")) $("banner").hidden = true;   // connection is back
+  }
+  catch (e) {
+    if (S.connected) { S.connected = false; $("banner").hidden = false; $("banner").className = "banner error"; $("banner").textContent = "Lost connection to the program. Is it still running?"; }
+  }
+}
+
+/* ---------- wiring ---------- */
+async function init() {
+  S.cfg = await api("/api/config");
+  buildLayoutSelect(S.cfg.settings.layout);
+  for (const b of S.cfg.backends) { const o = document.createElement("option"); o.value = b; o.textContent = b === "dry-run" ? "dry-run (test only)" : b; $("backend").append(o); }
+  applySettings(S.cfg.settings);
+  renderHotkeys();
+  $("hints").textContent = S.cfg.hints.join(" ");
+  if (S.cfg.midi) showFile(S.cfg.midi);
+  await loadLayout($("layout").value);
+  setInterval(poll, 200); poll();
+}
+
+$("drop").addEventListener("click", () => { if (S.state === "idle") $("file").click(); });
+$("drop").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+$("file").addEventListener("change", e => { uploadMidi(e.target.files[0]); e.target.value = ""; });
+for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, e => { e.preventDefault(); if (S.state === "idle") $("drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); });
+$("drop").addEventListener("drop", e => { if (S.state === "idle") uploadMidi(e.dataTransfer.files[0]); });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+$("tracks-all").addEventListener("click", () => { S.file.tracks.filter(t => t.notes > 0 || $("drums").checked).forEach(t => S.checked.add(t.index)); renderTracks(); settingsChanged(); });
+$("tracks-none").addEventListener("click", () => { S.checked.clear(); renderTracks(); settingsChanged(); });
+$("drums").addEventListener("change", () => {
+  for (const t of S.file.tracks) if (t.notes === 0) { $("drums").checked ? S.checked.add(t.index) : S.checked.delete(t.index); }
+  renderTracks(); settingsChanged();
+});
+
+$("layout").addEventListener("change", async () => { await loadLayout($("layout").value); settingsChanged(); });
+$("layout-load").addEventListener("click", () => $("layout-file").click());
+$("layout-file").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const r = await api("/api/layouts", { method: "POST", body: await f.text(), headers: { "X-Filename": encodeURIComponent(f.name), "Content-Type": "text/plain" } });
+    S.cfg.layouts = r.layouts; buildLayoutSelect(r.id); await loadLayout(r.id); settingsChanged();
+    toast("Layout saved to " + S.cfg.layouts_dir, false);
+  } catch (err) { toast(err.message); }
+});
+
+for (const id of ["speed", "delay", "gameOct", "gameLow", "gameHigh", "hold", "gap", "fold", "auto", "backend"]) $(id).addEventListener("input", settingsChanged);
+for (const r of document.querySelectorAll("input[name=mode]")) r.addEventListener("change", settingsChanged);
+
+$("oct-down").addEventListener("click", () => changeOctave(-1));
+$("oct-up").addEventListener("click", () => changeOctave(+1));
+$("play").addEventListener("click", async () => {
+  try { await api("/api/play", { method: "POST", json: collectOptions() }); await poll(); } catch (e) { toast(e.message); }
+});
+$("pause").addEventListener("click", () => act("/api/toggle"));
+$("stop").addEventListener("click", () => act("/api/stop"));
+$("hk-reset").addEventListener("click", async () => {
+  try { S.cfg.hotkeys = (await api("/api/hotkeys", { method: "POST", json: { reset: true } })).hotkeys; renderHotkeys(); } catch (e) { toast(e.message); }
+});
+$("quit").addEventListener("click", async () => {
+  if (!confirm("Quit MIDI Keypress? Any playback will stop.")) return;
+  try { await api("/api/quit", { method: "POST", json: {} }); } catch (e) { /* the server may close the connection */ }
+  S.connected = false; document.body.innerHTML = '<div class="stopped-screen"><h1>MIDI Keypress has stopped</h1><p class="muted">You can close this tab.</p></div>';
+  window.stop && window.stop();
+});
+
+init().catch(e => { $("banner").hidden = false; $("banner").className = "banner error"; $("banner").textContent = "Could not start: " + e.message; });
+</script>
+</body>
+</html>
